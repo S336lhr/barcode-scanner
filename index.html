@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -7,162 +6,59 @@
   <title>Barcode Scanner</title>
   <script src="https://unpkg.com/@zxing/library@0.19.1/umd/index.min.js"></script>
   <style>
-    body {
-      font-family: Arial, sans-serif;
-      background: #101827;
-      color: white;
-      text-align: center;
-      padding: 20px;
-      margin: 0;
-    }
-    .container {
-      max-width: 600px;
-      margin: 25px auto;
-      background: #1e293b;
-      padding: 20px;
-      border-radius: 14px;
-    }
-    video {
-      width: 100%;
-      max-height: 420px;
-      background: black;
-      border-radius: 10px;
-      object-fit: cover;
-    }
-    button {
-      padding: 13px 22px;
-      margin: 8px;
-      border: 0;
-      border-radius: 8px;
-      font-size: 16px;
-      cursor: pointer;
-    }
-    #startBtn { background: #16a34a; color: white; }
-    #stopBtn { background: #dc2626; color: white; }
-    #status { margin: 16px 0; color: #cbd5e1; }
+    body{font-family:Arial,sans-serif;background:#101827;color:#fff;text-align:center;padding:20px;margin:0}
+    .container{max-width:600px;margin:25px auto;background:#1e293b;padding:20px;border-radius:14px}
+    video{width:100%;max-height:420px;background:#000;border-radius:10px;object-fit:cover}
+    button{padding:13px 22px;margin:8px;border:0;border-radius:8px;font-size:16px;cursor:pointer}
+    #startBtn{background:#16a34a;color:#fff}#stopBtn{background:#dc2626;color:#fff}
+    #status{margin:16px 0;color:#cbd5e1;overflow-wrap:anywhere}
   </style>
 </head>
 <body>
   <div class="container">
     <h2>Barcode Scanner</h2>
-    <p>Camera کو اجازت دیں اور Barcode سامنے رکھیں۔</p>
-
+    <p>Allow camera access and point the camera at a barcode.</p>
     <video id="video" autoplay muted playsinline></video>
-
-    <div>
-      <button id="startBtn">Start Scanner</button>
-      <button id="stopBtn">Stop Scanner</button>
-    </div>
-
+    <div><button id="startBtn">Start Scanner</button><button id="stopBtn">Stop Scanner</button></div>
     <p id="status">Scanner is ready.</p>
   </div>
-
-  <script>
-    const video = document.getElementById("video");
-    const statusText = document.getElementById("status");
-    const startBtn = document.getElementById("startBtn");
-    const stopBtn = document.getElementById("stopBtn");
-
-    let reader = null;
-    let controls = null;
-    let scanning = false;
-
-    function isMobile() {
-      return /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-    }
-
-    function stopScanner() {
-      scanning = false;
-
-      try {
-        if (controls) controls.stop();
-      } catch (e) {}
-
-      try {
-        if (reader) reader.reset();
-      } catch (e) {}
-
-      if (video.srcObject) {
-        video.srcObject.getTracks().forEach(track => track.stop());
-        video.srcObject = null;
-      }
-
-      controls = null;
-      statusText.textContent = "Scanner stopped.";
-    }
-
-    async function startScanner() {
-      if (scanning) return;
-
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        statusText.textContent = "Camera is not supported. Open this page in Chrome.";
-        return;
-      }
-
-      scanning = true;
-      statusText.textContent = "Starting camera...";
-
-      try {
-        reader = new ZXing.BrowserMultiFormatReader();
-
-        const constraints = isMobile()
-          ? {
-              audio: false,
-              video: {
-                facingMode: { exact: "environment" }
-              }
-            }
-          : {
-              audio: false,
-              video: {
-                facingMode: "user"
-              }
-            };
-
-        controls = await reader.decodeFromConstraints(
-          constraints,
-          video,
-          (result, error, scanControls) => {
-            if (!scanning) return;
-
-            if (result) {
-              const barcode = result.getText();
-
-              scanning = false;
-              scanControls.stop();
-
-              if (window.opener && !window.opener.closed) {
-                window.opener.postMessage({
-                  type: "BARCODE_SCANNED",
-                  barcode: barcode
-                }, "*");
-
-                statusText.textContent = "Barcode sent to dashboard: " + barcode;
-              } else {
-                statusText.textContent = "Dashboard window not found.";
-              }
-
-              setTimeout(() => window.close(), 900);
-            }
-          }
-        );
-
-        statusText.textContent = "Camera active. Point it at a barcode.";
-
-      } catch (error) {
-        scanning = false;
-        statusText.textContent = "Camera error: " + error.message;
-
-        if (isMobile()) {
-          statusText.textContent += " Make sure rear camera permission is allowed.";
-        }
-      }
-    }
-
-    startBtn.addEventListener("click", startScanner);
-    stopBtn.addEventListener("click", stopScanner);
-
-    window.addEventListener("beforeunload", stopScanner);
-  </script>
+<script>
+  const video=document.getElementById('video');
+  const statusText=document.getElementById('status');
+  const startBtn=document.getElementById('startBtn');
+  const stopBtn=document.getElementById('stopBtn');
+  const token=new URLSearchParams(location.search).get('token');
+  let reader=null, controls=null, scanning=false;
+  function isMobile(){return /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);}
+  function stopScanner(){scanning=false;try{if(controls)controls.stop();}catch(e){}try{if(reader)reader.reset();}catch(e){}if(video.srcObject){video.srcObject.getTracks().forEach(t=>t.stop());video.srcObject=null;}controls=null;statusText.textContent='Scanner stopped.';}
+  async function startScanner(){
+    if(scanning)return;
+    if(!token){statusText.textContent='No dashboard session found. Close this window and open the scanner from the dashboard.';return;}
+    if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){statusText.textContent='Camera is unavailable. Open this page in Chrome using HTTPS.';return;}
+    scanning=true;statusText.textContent='Starting camera...';
+    try{
+      reader=new ZXing.BrowserMultiFormatReader();
+      const constraints=isMobile()?{audio:false,video:{facingMode:{exact:'environment'}}}:{audio:false,video:{facingMode:{ideal:'user'}}};
+      controls=await reader.decodeFromConstraints(constraints,video,(result,error)=>{
+        if(!scanning||!result)return;
+        const barcode=result.getText();scanning=false;
+        try{if(controls)controls.stop();}catch(e){}
+        if(window.opener&&!window.opener.closed){
+          window.opener.postMessage({type:'BARCODE_SCANNED',barcode:barcode,token:token},'*');
+          statusText.textContent='Barcode sent to dashboard: '+barcode;
+          setTimeout(()=>window.close(),900);
+        }else{statusText.textContent='Dashboard window not found. Reopen scanner from dashboard.';}
+      });
+      statusText.textContent=isMobile()?'Rear camera active. Scan barcode.':'Laptop webcam active. Scan barcode.';
+    }catch(error){scanning=false;statusText.textContent='Camera error: '+(error&&error.message?error.message:'Unable to start camera')+(isMobile()?' Ensure rear-camera permission is allowed.':'');}
+  }
+  startBtn.addEventListener('click',startScanner);
+  stopBtn.addEventListener('click',stopScanner);
+  window.addEventListener('beforeunload',stopScanner);
+  stopBtn.disabled=true;
+  const originalStop=stopScanner;
+  stopBtn.addEventListener('click',()=>{stopBtn.disabled=true;});
+  startBtn.addEventListener('click',()=>{stopBtn.disabled=false;});
+</script>
 </body>
 </html>
